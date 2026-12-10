@@ -98,7 +98,7 @@ test("every referenced image URL is reachable", async () => {
   );
   expect(urls.size).toBeGreaterThan(0);
 
-  const checkUrlReachability = async (url: string, maxRetries = 2) => {
+  const checkUrlReachability = async (url: string, maxRetries = 5) => {
     let attempts = 0;
 
     while (attempts <= maxRetries) {
