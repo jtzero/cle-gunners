@@ -19,6 +19,7 @@ export default {
   },
   settings: {
     summary_length: 140,
+    weekStartsOn: 4,
   },
 
   metadata: {
