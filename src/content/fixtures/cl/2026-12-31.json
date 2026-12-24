@@ -1,0 +1,13 @@
+{
+  "filters": {
+    "dateFrom": "2026-12-31",
+    "dateTo": "2027-01-07",
+    "permission": "TIER_ONE",
+    "competitions": "2001",
+    "limit": 100
+  },
+  "resultSet": {
+    "count": 0
+  },
+  "matches": []
+}
