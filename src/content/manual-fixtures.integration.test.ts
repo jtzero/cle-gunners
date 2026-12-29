@@ -98,74 +98,111 @@ test("every referenced image URL is reachable", async () => {
   );
   expect(urls.size).toBeGreaterThan(0);
 
-  const checkUrlReachability = async (url: string, maxRetries = 5) => {
-    let attempts = 0;
+  const fetchUrlReachability = async (
+    url: string,
+  ): Promise<{
+    result: "failure" | "success";
+    detail: Response | Error;
+  }> => {
+    try {
+      const response = await fetch(url, {
+        headers: {
+          "User-Agent": "ImageReachabilityTest/1.0 (Automated Test Suite)",
+        },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        return { result: "failure", detail: response };
+      } else {
+        return { result: "success", detail: response };
+      }
+    } catch (error) {
+      return { result: "failure", detail: error as Error };
+    }
+  };
 
-    while (attempts <= maxRetries) {
-      try {
-        const response = await fetch(url, {
-          headers: {
-            "User-Agent": "ImageReachabilityTest/1.0 (Automated Test Suite)",
-          },
-          signal: AbortSignal.timeout(15_000),
-        });
+  const hasExhaustedAttemptsLazy = (maxRetries: number) => {
+    return (attempts: number): boolean => {
+      return attempts >= maxRetries;
+    };
+  };
 
-        if (
-          (response.status === 429 || response.status === 503) &&
-          (response.headers.has("retry-after") ||
-            response.headers.has("Retry-After")) &&
-          attempts < maxRetries
-        ) {
-          const retryAfter =
-            response.headers.get("Retry-After") ||
-            response.headers.get("retry-after");
-          let waitMs = 1000;
+  const checkUrlReachability = async (
+    url: string,
+    maxRetries = 5,
+    attempts = 0,
+  ): Promise<{ url: string; reachable: boolean; detail: string }> => {
+    const hasExhaustedAttempts = hasExhaustedAttemptsLazy(maxRetries);
+    if (hasExhaustedAttempts(attempts)) {
+      return {
+        url,
+        reachable: false,
+        detail: "Max retries exceeded due to rate-limiting",
+      };
+    }
+    const { result, detail } = await fetchUrlReachability(url);
+    if (result === "success") {
+      const response = detail as Response;
+      console.log(
+        "!!!!!!!!!!!!!!Success Response",
+        url,
+        response.ok,
+        response.statusText,
+        response.status,
+        response.headers,
+      );
+      return {
+        url,
+        reachable: true,
+        detail: "Success",
+      };
+    } else if (result === "failure" && detail instanceof Response) {
+      const response = detail as Response;
+      if (
+        (response.status === 429 || response.status === 503) &&
+        (response.headers.has("retry-after") ||
+          response.headers.has("Retry-After"))
+      ) {
+        const retryAfter =
+          response.headers.get("Retry-After") ||
+          response.headers.get("retry-after");
+        let waitMs = 1000;
 
-          if (retryAfter) {
-            const seconds = Number(retryAfter);
-            if (!isNaN(seconds)) {
-              waitMs = seconds * 1000;
-            } else {
-              const parsedDate = Date.parse(retryAfter);
-              if (!isNaN(parsedDate)) {
-                waitMs = Math.max(0, parsedDate - Date.now());
-              }
+        if (retryAfter) {
+          const seconds = Number(retryAfter);
+          if (!isNaN(seconds)) {
+            waitMs = seconds * 1000;
+          } else {
+            const parsedDate = Date.parse(retryAfter);
+            if (!isNaN(parsedDate)) {
+              waitMs = Math.max(0, parsedDate - Date.now());
             }
           }
-
-          attempts++;
-          await new Promise((resolve) => setTimeout(resolve, waitMs));
-          continue;
         }
 
         console.log(
-          "!!!!!!!!!!!!!!",
+          "!!!!!!!!!!!!!!Retry Response in " + waitMs,
           url,
           response.ok,
           response.statusText,
           response.status,
           response.headers,
         );
-        return {
-          url,
-          reachable: response.ok,
-          detail: response.statusText || String(response.status),
-        };
-      } catch (error) {
-        if (attempts >= maxRetries) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          return { url, reachable: false, detail: message };
-        }
         attempts++;
-        await new Promise((resolve) => setTimeout(resolve, 1000 * attempts));
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        return checkUrlReachability(url, maxRetries, attempts);
       }
+    } else if (result === "failure" && detail instanceof Error) {
+      return {
+        url,
+        reachable: false,
+        detail: detail.toString(),
+      };
     }
-
     return {
       url,
       reachable: false,
-      detail: "Max retries exceeded due to rate-limiting",
+      detail: "Unknown",
     };
   };
 
