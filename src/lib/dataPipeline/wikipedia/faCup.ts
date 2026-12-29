@@ -1,3 +1,4 @@
+// TODO remove comments
 import type {
   FACupFixture,
   FACupSeasonInfo,
@@ -53,7 +54,7 @@ export const getFACupArticleTitle = (startYear: number): string => {
  */
 export const buildWikipediaApiUrl = (pageTitle: string): string => {
   return `https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(
-    pageTitle
+    pageTitle,
   )}&prop=wikitext|sections&format=json&origin=*`;
 };
 
@@ -122,7 +123,7 @@ export const extractMatchTemplates = (wikitext: string): string[] => {
  * Parses top-level parameters from a MediaWiki template block.
  */
 export const parseTemplateParams = (
-  tplContent: string
+  tplContent: string,
 ): Record<string, string> => {
   const inner = tplContent.slice(2, -2);
   let depthBraces = 0;
@@ -225,7 +226,7 @@ export const parseFACupFixtures = (wikitext: string): FACupFixture[] => {
  */
 export const fetchFACupPage = async (
   startYear: number,
-  fetchFunction: Function = fetch
+  fetchFunction: Function = fetch,
 ): Promise<WikipediaParseResponse> => {
   const primaryTitle = getFACupArticleTitle(startYear);
   const primaryUrl = buildWikipediaApiUrl(primaryTitle);
@@ -233,7 +234,7 @@ export const fetchFACupPage = async (
   const response = await fetchFunction(primaryUrl);
   if (!response.ok) {
     throw new Error(
-      `Wikipedia API HTTP error: ${response.status} ${response.statusText}`
+      `Wikipedia API HTTP error: ${response.status} ${response.statusText}`,
     );
   }
 
@@ -244,7 +245,8 @@ export const fetchFACupPage = async (
     const fallbackUrl = buildWikipediaApiUrl(fallbackTitle);
     const fallbackResponse = await fetchFunction(fallbackUrl);
     if (fallbackResponse.ok) {
-      const fallbackData: WikipediaParseResponse = await fallbackResponse.json();
+      const fallbackData: WikipediaParseResponse =
+        await fallbackResponse.json();
       if (!fallbackData.error) {
         return fallbackData;
       }
@@ -259,14 +261,14 @@ export const fetchFACupPage = async (
  */
 export const getFACupFixturesForYear = async (
   startYear: number,
-  fetchFunction: Function = fetch
+  fetchFunction: Function = fetch,
 ): Promise<FACupFixturesResult> => {
   const season = getFACupSeasonInfo(startYear);
   const pageData = await fetchFACupPage(startYear, fetchFunction);
 
   if (pageData.error) {
     throw new Error(
-      `Failed to fetch Wikipedia FA Cup page for ${startYear}: ${pageData.error.info}`
+      `Failed to fetch Wikipedia FA Cup page for ${startYear}: ${pageData.error.info}`,
     );
   }
 

@@ -181,5 +181,40 @@ describe("Wikipedia FA Cup Pipeline", () => {
         "Failed to fetch Wikipedia FA Cup page for 2099: The page specified does not exist."
       );
     });
+
+    it("should pull down the current FA Cup fixtures with date fixed to 1 April 2026", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-04-01T00:00:00.000Z"));
+
+      const mockWikitext = `
+{{Football box collapsible
+|date=4 April 2026
+|time=15:00 BST
+|score=
+|team1=[[Arsenal F.C.|Arsenal]] (1)
+|team2=[[Southampton F.C.|Southampton]] (2)
+|stadium=[[Emirates Stadium]]
+}}
+      `;
+
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          parse: {
+            title: "2025–26 FA Cup",
+            wikitext: { "*": mockWikitext },
+          },
+        }),
+      });
+
+      const result = await getFACupFixturesForYear(2025, mockFetch);
+
+      expect(result.fixtures).toHaveLength(1);
+      expect(result.fixtures[0].homeTeam).toBe("Arsenal");
+      expect(result.fixtures[0].awayTeam).toBe("Southampton");
+      expect(result.fixtures[0].date).toBe("4 April 2026");
+
+      vi.useRealTimers();
+    });
   });
 });

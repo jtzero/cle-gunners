@@ -107,9 +107,9 @@ export const fetchCompetitionStep =
           leagueID: comp.id.toString(),
         });
       } else {
-        const competitionDatum = yield* Effect.promise(() => {
+        const competitionDatum = (yield* Effect.promise(() => {
           return fetchFunction(config.apiKey, config.fetchFunction);
-        });
+        })) as Competition;
         config.writeDataToFileFunction(filePath, competitionDatum);
         return yield* Effect.succeed({
           ...state,
@@ -289,4 +289,5 @@ export const writeDataToFileStep = (state: PipelineState) =>
     } catch (error) {
       return yield* Effect.fail(state);
     }
+    return state;
   });

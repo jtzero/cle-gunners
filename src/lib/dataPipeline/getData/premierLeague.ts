@@ -1,63 +1,50 @@
 import appRoot from "app-root-path";
-import { competition, type Competition } from "../football-data";
-import { type PipelineState } from "./_pipeline";
+import { competition } from "../football-data";
+import { pipe } from "effect";
+
+import type { PipelineState } from "./_pipeline";
 import {
-  fetchCompetitionStep,
-  buildRequestURL,
-  buildSecondRoundRequestURL,
-  fetchArsenalIDStep,
-  fetchFirstRoundStep,
-  fetchSecondRoundStep,
-  getSeasonStep,
-  logStep,
-  setSeasonYear,
-  setSecondRoundSeasonYear,
-  writeDataToFileStep,
-} from "./football-data";
-import { Effect, pipe } from "effect";
+  putF,
+  flatMap,
+  fetchCompetitionF,
+  setSeasonYearF,
+  getSeasonF,
+  logStepF,
+  fetchArsenalIDF,
+  buildRequestURLF,
+  fetchFirstRoundF,
+  setSecondRoundSeasonYearF,
+  buildSecondRoundRequestURLF,
+  fetchSecondRoundF,
+  writeDataToFileF,
+} from "./free";
 
 export const LEAGUE_CODE = "PL";
 
 export const steps = (initialState: PipelineState) => {
   return pipe(
-    Effect.succeed(initialState),
-    Effect.flatMap(
-      fetchCompetitionStep(
+    putF(initialState),
+    flatMap(() =>
+      fetchCompetitionF(
         `${appRoot.path}/src/content/competitions/football-data/pl.json`,
         competition.fetchPremierLeague,
       ),
     ),
-    Effect.andThen(setSeasonYear),
-    Effect.andThen(getSeasonStep),
-    Effect.andThen(
-      logStep("Fetching team ID...", (s: PipelineState) => s.seasonYear),
-    ),
-    Effect.andThen(fetchArsenalIDStep),
-    Effect.andThen(
-      logStep("ID fetched", (s: PipelineState): string | null => s.teamID),
-    ),
-    Effect.andThen(buildRequestURL),
-    Effect.andThen(
-      logStep("Using URL:", (s: PipelineState) => s.firstRoundRequestURL),
-    ),
-    Effect.andThen(fetchFirstRoundStep),
-    Effect.andThen(
-      logStep("Fixtures found: ", (s: PipelineState) => s.fixtures.length),
-    ),
-    Effect.andThen(setSecondRoundSeasonYear),
-    Effect.andThen(
-      logStep("Season:", (s: PipelineState) => s.secondRoundSeasonYear),
-    ),
-    //Effect.andThen(getSeasonStep),
-    Effect.andThen(buildSecondRoundRequestURL),
-    Effect.andThen(
-      logStep("Using URL:", (s: PipelineState) => s.secondRoundRequestURL),
-    ),
-    Effect.andThen(fetchSecondRoundStep),
-    // TODO: reusing fixtures will overwrite the original
-    Effect.andThen(
-      logStep("Fixtures found: ", (s: PipelineState) => s.fixtures.length),
-    ),
-    Effect.andThen(writeDataToFileStep),
+    flatMap(() => setSeasonYearF()),
+    flatMap(() => getSeasonF()),
+    flatMap(() => logStepF("Fetching team ID...", (s: PipelineState) => s.seasonYear)),
+    flatMap(() => fetchArsenalIDF()),
+    flatMap(() => logStepF("ID fetched", (s: PipelineState): string | null => s.teamID)),
+    flatMap(() => buildRequestURLF()),
+    flatMap(() => logStepF("Using URL:", (s: PipelineState) => s.firstRoundRequestURL)),
+    flatMap(() => fetchFirstRoundF()),
+    flatMap(() => logStepF("Fixtures found: ", (s: PipelineState) => s.fixtures.length)),
+    flatMap(() => setSecondRoundSeasonYearF()),
+    flatMap(() => logStepF("Season:", (s: PipelineState) => s.secondRoundSeasonYear)),
+    flatMap(() => buildSecondRoundRequestURLF()),
+    flatMap(() => logStepF("Using URL:", (s: PipelineState) => s.secondRoundRequestURL)),
+    flatMap(() => fetchSecondRoundF()),
+    flatMap(() => logStepF("Fixtures found: ", (s: PipelineState) => s.fixtures.length)),
+    flatMap(() => writeDataToFileF()),
   );
 };

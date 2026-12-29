@@ -6,13 +6,18 @@ import wtf from "wtf_wikipedia";
 
 import config from "@/config/config.js";
 import type { MatchType } from "@/content.types";
+import type { Competition } from "../football-data";
+import type { PipelineState } from "./_pipeline";
 import {
-  PipelineConfigService,
-  type PipelineConfig,
-  type PipelineState,
-} from "./_pipeline";
-
-import { logStep, writeDataToFileStep } from "./football-data";
+  putF,
+  flatMap,
+  logStepF,
+  fetchPageF,
+  fetchWikiRowsF,
+  toFixturesF,
+  sortByUTCDateF,
+  writeWeeklyFixturesF,
+} from "./free";
 
 export const LEAGUE_CODE = "FLC";
 
@@ -22,8 +27,8 @@ interface WikiPage {
   section: (roundName: string) => WikiSection | null | undefined;
 }
 
-interface EFLPipelineState extends PipelineState {
-  page: WikiPage;
+export interface EFLPipelineState extends PipelineState {
+  page: WikiPage | null;
   wikiRows: RoundFixture[];
 }
 
@@ -225,7 +230,7 @@ export const fetchPageStep = (state: EFLPipelineState) =>
   Effect.gen(function* () {
     const eflConfig = defaultConfig();
     const doc = yield* Effect.promise(() =>
-      eflConfig.fetchPage(state.wikiTitle),
+      eflConfig.fetchPage(state.wikiTitle!),
     );
     return yield* Effect.succeed({ ...state, page: doc });
   });
@@ -234,7 +239,7 @@ export const fetchWikiRowsStep = (state: EFLPipelineState) =>
   Effect.gen(function* () {
     const wikiRows: RoundFixture[] = [];
     for (const roundName of ROUNDS) {
-      const section = state.page.section(roundName);
+      const section = state.page?.section(roundName);
       if (!section || typeof section.templates !== "function") {
         continue;
       }
@@ -284,7 +289,7 @@ export const toFixturesStep = (state: EFLPipelineState) => {
   return Effect.succeed({ ...state, fixtures });
 };
 
-const buildWeekPayload = (weekKey: string, matches: MatchType[]) => {
+export const buildWeekPayload = (weekKey: string, matches: MatchType[]) => {
   const dateTo = matches[matches.length - 1].utcDate.slice(0, 10);
   return {
     filters: {
@@ -346,46 +351,27 @@ export const buildResultCounts = (match: MatchType): ResultCounts => {
   return { wins: 0, draws: 0, losses: 1 };
 };
 
-const sortByUTCDateStep = (state: EFLPipelineState) => {
-  return state.fixtures.sort((a: MatchType, b: MatchType) =>
+export const sortByUTCDateStep = (state: EFLPipelineState) => {
+  const fixtures = [...state.fixtures].sort((a: MatchType, b: MatchType) =>
     a.utcDate.localeCompare(b.utcDate),
   );
+  return Effect.succeed({ ...state, fixtures });
 };
 
-export const steps = (
-  initialState: EFLPipelineState,
-): Effect.Effect<never, PipelineConfigService> => {
+export const steps = (initialState: EFLPipelineState) => {
+  const startState: EFLPipelineState = {
+    ...initialState,
+    competitionDatum: { code: LEAGUE_CODE } as Competition,
+  };
   return pipe(
-    Effect.succeed({ ...initialState, competitionDatum: { code: "FLC" } }),
-    Effect.andThen(
-      logStep("Starting EFL pipeline...", (s: EFLPipelineState) => s.wikiTitle),
-    ),
-    Effect.andThen(fetchPageStep),
-    Effect.andThen(fetchWikiRowsStep),
-    Effect.andThen(toFixturesStep),
-    Effect.andThen(
-      logStep(
-        "Found EFL Cup fixtures",
-        (s: EFLPipelineState) => s.fixtures.length,
-      ),
-    ),
-    Effect.andThen(sortByUTCDateStep),
-    Effect.andThen((state: EFLPipelineState) =>
-      Effect.gen(function* () {
-        yield* Effect.forEach((fixture: MatchType) =>
-          Effect.gen(function* () {
-            const eflConfig = defaultConfig();
-            // TODO unlikely there will be more than one in a week, buuut
-            const weekKey = format(fixture.utcDate, "yyyy-MM-dd");
-            const filePath = `${eflConfig.fixtureDir}/${weekKey}.json`;
-            const payload = buildWeekPayload(weekKey, [fixture]);
-            yield* Effect.promise(() => eflConfig.writeFile(filePath, payload));
-            yield* Effect.log(`Wrote EFL fixtures: ${filePath}`);
-          }),
-        )(state.fixtures);
-        return state;
-      }),
-    ),
+    putF(startState),
+    flatMap(() => logStepF("Starting EFL pipeline...", (s) => s.wikiTitle)),
+    flatMap(() => fetchPageF()),
+    flatMap(() => fetchWikiRowsF()),
+    flatMap(() => toFixturesF()),
+    flatMap(() => logStepF("Found EFL Cup fixtures", (s) => s.fixtures.length)),
+    flatMap(() => sortByUTCDateF()),
+    flatMap(() => writeWeeklyFixturesF()),
   );
 };
 

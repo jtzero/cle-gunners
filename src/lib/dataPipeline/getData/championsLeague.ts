@@ -1,77 +1,46 @@
 import appRoot from "app-root-path";
-import { competition, type Competition } from "../football-data";
-import { pipe, Effect } from "effect";
-import {
-  buildRequestURL,
-  buildSecondRoundRequestURL,
-  setSeasonYear,
-  setSecondRoundSeasonYear,
-  fetchCompetitionStep,
-  getSeasonStep,
-  fetchArsenalIDStep,
-  fetchFirstRoundStep,
-  fetchSecondRoundStep,
-  writeDataToFileStep,
-  logStep,
-} from "./football-data";
+import { competition } from "../football-data";
+import { pipe } from "effect";
 
-import { PipelineConfigService, type PipelineState } from "./_pipeline";
+import type { PipelineState } from "./_pipeline";
+import {
+  putF,
+  flatMap,
+  fetchCompetitionF,
+  setSeasonYearF,
+  getSeasonF,
+  logStepF,
+  fetchArsenalIDF,
+  buildRequestURLF,
+  fetchFirstRoundF,
+  setSecondRoundSeasonYearF,
+  buildSecondRoundRequestURLF,
+  fetchSecondRoundF,
+  writeDataToFileF,
+} from "./free";
 
 export const LEAGUE_CODE = "CL";
 
-export const steps = (
-  initialState: PipelineState,
-): Effect.Effect<never, PipelineConfigService> => {
-  console.log(
-    "CL steps state startDate:",
-    initialState.startDate,
-    "endDate:",
-    initialState.endDate,
-    "leagueID:",
-    initialState.leagueID,
-    "teamID:",
-    initialState.teamID,
-    "seasonYear:",
-    initialState.seasonYear,
-  );
+export const steps = (initialState: PipelineState) => {
   const competitionPath = `${appRoot.path}/src/content/competitions/football-data/cl.json`;
-  // TODO: why does everything need an andThen?
   return pipe(
-    Effect.succeed(initialState),
-    Effect.flatMap(
-      fetchCompetitionStep(competitionPath, competition.fetchChampionsLeague),
-    ),
-    Effect.andThen(setSeasonYear),
-    Effect.andThen(getSeasonStep),
-    Effect.andThen(
-      logStep("Fetching team ID...", (s: PipelineState) => s.seasonYear),
-    ),
-    Effect.andThen(fetchArsenalIDStep),
-    Effect.andThen(
-      logStep("ID fetched", (s: PipelineState): string | null => s.teamID),
-    ),
-    Effect.andThen(buildRequestURL),
-    Effect.andThen(
-      logStep("Using URL:", (s: PipelineState) => s.firstRoundRequestURL),
-    ),
-    Effect.andThen(fetchFirstRoundStep),
-    Effect.andThen(
-      logStep("Fixtures found: ", (s: PipelineState) => s.fixtures.length),
-    ),
-    Effect.andThen(setSecondRoundSeasonYear),
-    Effect.andThen(
-      logStep("Season:", (s: PipelineState) => s.secondRoundSeasonYear),
-    ),
-    //Effect.andThen(getSeasonStep),
-    Effect.andThen(buildSecondRoundRequestURL),
-    Effect.andThen(
-      logStep("Using URL:", (s: PipelineState) => s.secondRoundRequestURL),
-    ),
-    Effect.andThen(fetchSecondRoundStep),
-    // TODO: reusing fixtures will overwrite the original
-    Effect.andThen(
-      logStep("Fixtures found: ", (s: PipelineState) => s.fixtures.length),
-    ),
-    Effect.andThen(writeDataToFileStep),
+    putF(initialState),
+    flatMap(() => fetchCompetitionF(competitionPath, competition.fetchChampionsLeague)),
+    flatMap(() => setSeasonYearF()),
+    flatMap(() => getSeasonF()),
+    flatMap(() => logStepF("Fetching team ID...", (s: PipelineState) => s.seasonYear)),
+    flatMap(() => fetchArsenalIDF()),
+    flatMap(() => logStepF("ID fetched", (s: PipelineState): string | null => s.teamID)),
+    flatMap(() => buildRequestURLF()),
+    flatMap(() => logStepF("Using URL:", (s: PipelineState) => s.firstRoundRequestURL)),
+    flatMap(() => fetchFirstRoundF()),
+    flatMap(() => logStepF("Fixtures found: ", (s: PipelineState) => s.fixtures.length)),
+    flatMap(() => setSecondRoundSeasonYearF()),
+    flatMap(() => logStepF("Season:", (s: PipelineState) => s.secondRoundSeasonYear)),
+    flatMap(() => buildSecondRoundRequestURLF()),
+    flatMap(() => logStepF("Using URL:", (s: PipelineState) => s.secondRoundRequestURL)),
+    flatMap(() => fetchSecondRoundF()),
+    flatMap(() => logStepF("Fixtures found: ", (s: PipelineState) => s.fixtures.length)),
+    flatMap(() => writeDataToFileF()),
   );
 };

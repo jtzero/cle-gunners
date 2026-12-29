@@ -5,11 +5,14 @@ import * as pl from "./premierLeague";
 import * as cl from "./championsLeague";
 import * as efl from "./eflCup";
 import {
-  PipelineConfigService,
   type Logger,
   type PipelineConfig,
   type PipelineState,
 } from "./_pipeline";
+import { runPipeline } from "./free";
+
+export type { Logger, PipelineConfig, PipelineState } from "./_pipeline";
+export { PipelineConfigService } from "./_pipeline";
 
 export {
   fetchCompetitionStep,
@@ -87,20 +90,25 @@ export const run = async (
     writeDataToFileFunction,
     logger,
   );
-  const program = (() => {
+  const { program, startState } = (() => {
     switch (competitionCode.toUpperCase()) {
       case LeagueCodes.CHAMPIONS_LEAGUE:
-        return cl.steps(initialState);
+        return { program: cl.steps(initialState), startState: initialState };
       case LeagueCodes.PREMIER_LEAGUE:
-        return pl.steps(initialState);
-      case LeagueCodes.EFL_CUP:
+        return { program: pl.steps(initialState), startState: initialState };
+      case LeagueCodes.EFL_CUP: {
         const wikiTitle = efl.seasonLabel();
-        return efl.steps({ ...initialState, wikiTitle });
+        const eflState: efl.EFLPipelineState = {
+          ...initialState,
+          wikiTitle,
+          page: null,
+          wikiRows: [],
+        };
+        return { program: efl.steps(eflState), startState: eflState };
+      }
       default:
-        return "unknown";
+        throw new Error(`Unknown competition code: ${competitionCode}`);
     }
   })();
-  await Effect.runPromise(
-    program.pipe(Effect.provideService(PipelineConfigService, config)),
-  );
+  await Effect.runPromise(runPipeline(program, startState, config));
 };
