@@ -109,6 +109,7 @@ const checkUrlReachability = async (
         shouldRetry: ({ error }) => isRetryableResponse(error),
         onFailedAttempt: async ({ error }) => {
           if (isRetryableResponse(error)) {
+            console.log("!!!!!!!!!!!!!!Retry Response", url, error);
             await new Promise((resolve) => setTimeout(resolve, error.waitMs));
           }
         },
